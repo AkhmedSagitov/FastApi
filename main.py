@@ -3,11 +3,16 @@
 #uvicorn main:app --reload
 #http://127.0.0.1:8000/docs#/default/
 from http.client import HTTPException
-from typing import Optional, List, Dict
-from fastapi import FastAPI
+from typing import Optional, List, Dict, Annotated
+from fastapi import FastAPI, Query
+from fastapi.params import Path
 from pydantic import BaseModel
 
 app = FastAPI()
+
+
+
+
 
 class Post(BaseModel):
     id: int
@@ -80,7 +85,8 @@ def get_users() -> List[People]:
 
 
 @app.get("/users/{user_id}")
-async def get_user(user_id: int) -> People:
+async def get_user(user_id: Annotated[int, Path(..., title="There is person id", ge=1, lt=100)]) -> People:
+
     for user in users_db:
         if user["id"] == user_id:
             return People(**user)
@@ -89,7 +95,12 @@ async def get_user(user_id: int) -> People:
 
 
 @app.get("/search")
-async def get(user_id: Optional[int] = None) -> Dict[str, Optional[People]]:
+async def get(
+    user_id: Annotated[
+        Optional[int],
+        Query(description="Search user by ID")
+    ] = None
+) -> Dict[str, Optional[People]]:
 
     for user in users_db:
         if user["id"] == user_id:
