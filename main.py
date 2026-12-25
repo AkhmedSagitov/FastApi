@@ -2,108 +2,126 @@
 #pip install uvicorn
 #uvicorn main:app --reload
 #http://127.0.0.1:8000/docs#/default/
-from http.client import HTTPException
-from typing import Optional, List, Dict, Annotated
-from fastapi import FastAPI, Query
-from fastapi.params import Path
-from pydantic import BaseModel
+
+from fastapi import FastAPI, Depends, HTTPException
+from sqlalchemy.orm import Session
+from typing import List, Optional
+
+import database
+import models
+import schemas
+
 
 app = FastAPI()
 
 
+# Create database tables
+models.Base.metadata.create_all(bind=database.engine)
 
 
+# GET all users
+@app.get("/users", response_model=List[schemas.People])
+def get_users(db: Session = Depends(database.get_db)):
 
-class Post(BaseModel):
-    id: int
-    title: str
-    content: str
+    users = db.query(models.People).all()
 
-
-class People(BaseModel):
-    id:int
-    name: str
-    age: int
-    city: str
-    post: Post
-
-class PersonCreate(BaseModel):
-    name: str
-    age: int
-    city: str
-    post_id: int
+    return users
 
 
+# GET user by ID
+@app.get("/users/{user_id}", response_model=schemas.People)
+def get_user(
+    user_id: int,
+    db: Session = Depends(database.get_db)
+):
 
-posts = [
-    {"id": 1, "title": "News", "content": "blalba"},
-    {"id": 2, "title": "News2", "content": "blalba2"},
-    {"id": 3, "title": "News3", "content": "blalba3"},
-    {"id": 4, "title": "News4", "content": "blalba4"},
-    {"id": 5, "title": "News5", "content": "blalba5"},
-]
+    user = db.query(models.People).filter(
+        models.People.id == user_id
+    ).first()
 
-# Fake database
-users_db = [
-    {"id": 1, "name": "Ahmed", "age": 25, "city": "Berlin", "post": posts[0]},
-    {"id": 2, "name": "John", "age": 30, "city": "London", "post": posts[1]},
-    {"id": 3, "name": "David", "age": 22, "city": "Paris", "post": posts[2]},
-    {"id": 4, "name": "Ali", "age": 28, "city": "Hannover", "post": posts[3]},
-    {"id": 5, "name": "Mike", "age": 35, "city": "Munich", "post": posts[4]}
-]
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
 
-
-# @app.get("/users")
-# def get_users() -> List[People]:
-#     people_object = []
-#
-#     for person in users_db:
-#         people_object.append(People(id=person["id"], name=person["name"], age=person["age"], city=person["city"]))
-#
-#     return people_object
+    return user
 
 
+# ADD new user
+@app.post("/users/add", response_model=schemas.People)
+def add_user(
+    newPerson: schemas.PersonCreate,
+    db: Session = Depends(database.get_db)
+):
 
-@app.post("/users/add")
-async def add_user(newPerson: PersonCreate) -> People:
-      post = next((post for post in posts if post['id'] == newPerson.post_id), None)
+    # Check if post exists
+    post = db.query(models.Post).filter(
+        models.Post.id == newPerson.post_id
+    ).first()
 
-      if not post:
-          raise HTTPException(status_code=400, detail="User not found")
+    if not post:
+        raise HTTPException(
+            status_code=404,
+            detail="Post not found"
+        )
 
-      new_person_id = len(users_db) + 1
+    # Create new user
+    new_user = models.People(
+        name=newPerson.name,
+        age=newPerson.age,
+        city=newPerson.city,
+        post_id=newPerson.post_id
+    )
 
-      newGuy = {'id': new_person_id, 'name': newPerson.name, 'age': newPerson.age, "city": newPerson.city, "post": post}
-      users_db.append(newGuy)
+    # Save user in database
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
 
-      return People(**newGuy)
-
-
-@app.get("/users")
-def get_users() -> List[People]:
-    return [People(**person) for person in users_db]
-
-
-@app.get("/users/{user_id}")
-async def get_user(user_id: Annotated[int, Path(..., title="There is person id", ge=1, lt=100)]) -> People:
-
-    for user in users_db:
-        if user["id"] == user_id:
-            return People(**user)
-
-    return {"error": "User not found"}
+    return new_user
 
 
+# SEARCH user by ID
 @app.get("/search")
-async def get(
-    user_id: Annotated[
-        Optional[int],
-        Query(description="Search user by ID")
-    ] = None
-) -> Dict[str, Optional[People]]:
+def search_user(
+    user_id: Optional[int] = None,
+    db: Session = Depends(database.get_db)
+):
 
-    for user in users_db:
-        if user["id"] == user_id:
-            return {"data": People(**user)}
+    if user_id is None:
+        return {"data": None}
 
-    return {"data": None}
+    user = db.query(models.People).filter(
+        models.People.id == user_id
+    ).first()
+
+    if not user:
+        return {"data": None}
+
+    return {
+        "data": user
+    }
+
+
+# DELETE user by ID
+@app.delete("/users/{user_id}")
+def delete_user(
+    user_id: int,
+    db: Session = Depends(database.get_db)
+):
+
+    user = db.query(models.People).filter(
+        models.People.id == user_id
+    ).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    db.delete(user)
+    db.commit()
+
+    return {"message": "User deleted successfully"}
