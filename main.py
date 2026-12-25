@@ -2,11 +2,12 @@
 #pip install uvicorn
 #uvicorn main:app --reload
 #http://127.0.0.1:8000/docs#/default/
-
+from http.client import HTTPException
 from typing import Optional, List, Dict
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+app = FastAPI()
 
 class Post(BaseModel):
     id: int
@@ -21,8 +22,11 @@ class People(BaseModel):
     city: str
     post: Post
 
-
-app = FastAPI()
+class PersonCreate(BaseModel):
+    name: str
+    age: int
+    city: str
+    post_id: int
 
 
 
@@ -33,6 +37,7 @@ posts = [
     {"id": 4, "title": "News4", "content": "blalba4"},
     {"id": 5, "title": "News5", "content": "blalba5"},
 ]
+
 # Fake database
 users_db = [
     {"id": 1, "name": "Ahmed", "age": 25, "city": "Berlin", "post": posts[0]},
@@ -43,7 +48,6 @@ users_db = [
 ]
 
 
-
 # @app.get("/users")
 # def get_users() -> List[People]:
 #     people_object = []
@@ -52,6 +56,23 @@ users_db = [
 #         people_object.append(People(id=person["id"], name=person["name"], age=person["age"], city=person["city"]))
 #
 #     return people_object
+
+
+
+@app.post("/users/add")
+async def add_user(newPerson: PersonCreate) -> People:
+      post = next((post for post in posts if post['id'] == newPerson.post_id), None)
+
+      if not post:
+          raise HTTPException(status_code=400, detail="User not found")
+
+      new_person_id = len(users_db) + 1
+
+      newGuy = {'id': new_person_id, 'name': newPerson.name, 'age': newPerson.age, "city": newPerson.city, "post": post}
+      users_db.append(newGuy)
+
+      return People(**newGuy)
+
 
 @app.get("/users")
 def get_users() -> List[People]:
