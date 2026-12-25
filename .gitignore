@@ -14,3 +14,6 @@ venv/
 
 # Test cache
 .pytest_cache/
+
+
+.\public\node_modules

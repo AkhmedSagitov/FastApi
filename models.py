@@ -25,3 +25,10 @@ class People(Base):
     post_id = Column(Integer, ForeignKey("posts.id"))
 
     post = relationship("Post", back_populates="people")
+
+class Users(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String)
+    age = Column(Integer)

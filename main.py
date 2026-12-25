@@ -6,14 +6,28 @@
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
+from fastapi.middleware.cors import CORSMiddleware
 
 import database
 import models
 import schemas
 
-
 app = FastAPI()
 
+
+origins = [
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+]
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
 
 # Create database tables
 models.Base.metadata.create_all(bind=database.engine)
@@ -49,29 +63,15 @@ def get_user(
 
 
 # ADD new user
-@app.post("/users/add", response_model=schemas.People)
+@app.post("/users/add", response_model=schemas.Users)
 def add_user(
-    newPerson: schemas.PersonCreate,
+    new_user: schemas.Users,
     db: Session = Depends(database.get_db)
 ):
-
-    # Check if post exists
-    post = db.query(models.Post).filter(
-        models.Post.id == newPerson.post_id
-    ).first()
-
-    if not post:
-        raise HTTPException(
-            status_code=404,
-            detail="Post not found"
-        )
-
     # Create new user
-    new_user = models.People(
-        name=newPerson.name,
-        age=newPerson.age,
-        city=newPerson.city,
-        post_id=newPerson.post_id
+    new_user = models.Users(
+        name=new_user.name,
+        age=new_user.age,
     )
 
     # Save user in database

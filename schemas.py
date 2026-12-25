@@ -20,8 +20,6 @@ class People(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class PersonCreate(BaseModel):
+class Users(BaseModel):
     name: str
     age: int
-    city: str
-    post_id: int
